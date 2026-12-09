@@ -18,7 +18,11 @@ export default function TabsLayout() {
         options={{
           title: "Accueil",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
+            <Ionicons
+              name="home-outline"
+              size={size}
+              color={typeof color === "number" ? undefined : color}
+            />
           ),
         }}
       />
@@ -28,7 +32,11 @@ export default function TabsLayout() {
         options={{
           title: "Recherche",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="search-outline" size={size} color={color} />
+            <Ionicons
+              name="search-outline"
+              size={size}
+              color={typeof color === "number" ? undefined : color}
+            />
           ),
         }}
       />
@@ -38,7 +46,11 @@ export default function TabsLayout() {
         options={{
           title: "Favoris",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="heart-outline" size={size} color={color} />
+            <Ionicons
+              name="heart-outline"
+              size={size}
+              color={typeof color === "number" ? undefined : color}
+            />
           ),
         }}
       />
