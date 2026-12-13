@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -7,6 +9,12 @@ import {
   Text,
   View,
 } from "react-native";
+import { useAppTheme } from "../hooks/useAppTheme";
+import {
+  addFavorite,
+  isFavorite,
+  removeFavorite,
+} from "../services/favoritesService";
 
 import { getWeather } from "../services/weatherService";
 
@@ -18,26 +26,89 @@ type DailyWeather = {
 };
 
 export default function WeatherDetailsScreen() {
+  const { colors, isDark } = useAppTheme();
+  const styles = createStyles(colors, isDark);
+  const params = useLocalSearchParams<{
+    name?: string;
+    latitude?: string;
+    longitude?: string;
+  }>();
+
+  const cityName = params.name ?? "Strasbourg";
+  const latitude = Number(params.latitude ?? 48.5734);
+  const longitude = Number(params.longitude ?? 7.7521);
   const [daily, setDaily] = useState<DailyWeather | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const cityId = `${latitude}_${longitude}`;
+
+  const [favorite, setFavorite] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState("");
+
+  const checkFavorite = useCallback(async () => {
+    try {
+      const result = await isFavorite(latitude, longitude);
+      setFavorite(result);
+    } catch {
+      setFavoriteError("Impossible de lire les favoris.");
+    }
+  }, [latitude, longitude]);
 
   useEffect(() => {
-    loadForecast();
-  }, []);
+    const timer = setTimeout(() => {
+      void checkFavorite();
+    }, 0);
 
-  async function loadForecast() {
+    return () => clearTimeout(timer);
+  }, [checkFavorite]);
+
+  const loadForecast = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const data = await getWeather(48.5734, 7.7521);
+      const data = await getWeather(latitude, longitude);
 
       setDaily(data.daily ?? null);
     } catch {
       setError("Impossible de charger les prévisions.");
     } finally {
       setLoading(false);
+    }
+  }, [latitude, longitude]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadForecast();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [loadForecast]);
+
+  async function toggleFavorite() {
+    if (savingFavorite) return;
+
+    try {
+      setSavingFavorite(true);
+      setFavoriteError("");
+
+      if (favorite) {
+        await removeFavorite(cityId);
+        setFavorite(false);
+      } else {
+        await addFavorite({
+          name: cityName,
+          latitude,
+          longitude,
+        });
+
+        setFavorite(true);
+      }
+    } catch {
+      setFavoriteError("Impossible de modifier les favoris.");
+    } finally {
+      setSavingFavorite(false);
     }
   }
 
@@ -55,8 +126,8 @@ export default function WeatherDetailsScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563eb" />
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text>Chargement des prévisions...</Text>
       </View>
     );
@@ -64,8 +135,8 @@ export default function WeatherDetailsScreen() {
 
   if (error) {
     return (
-      <View style={styles.center}>
-        <Text>{error}</Text>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={{ color: colors.error }}>{error}</Text>
 
         <Pressable style={styles.button} onPress={loadForecast}>
           <Text style={styles.buttonText}>Réessayer</Text>
@@ -76,15 +147,46 @@ export default function WeatherDetailsScreen() {
 
   if (!daily || daily.time.length === 0) {
     return (
-      <View style={styles.center}>
-        <Text>Aucune prévision disponible.</Text>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={{ color: colors.secondaryText }}>
+          Aucune prévision disponible.
+        </Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Strasbourg</Text>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}>
+      <Text style={styles.title}>{cityName}</Text>
+      <Pressable
+        onPress={toggleFavorite}
+        disabled={savingFavorite}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          marginVertical: 15,
+          gap: 8,
+          opacity: savingFavorite ? 0.5 : 1,
+        }}>
+        <Ionicons
+          name={favorite ? "heart" : "heart-outline"}
+          size={28}
+          color={colors.error}
+        />
+
+        <Text style={{ color: colors.error, fontWeight: "bold" }}>
+          {favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+        </Text>
+      </Pressable>
+
+      {favoriteError !== "" && (
+        <Text style={{ color: colors.error, textAlign: "center" }}>
+          {favoriteError}
+        </Text>
+      )}
 
       <Text style={styles.subtitle}>Prévisions sur 7 jours</Text>
 
@@ -117,66 +219,74 @@ export default function WeatherDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f0f9ff",
-  },
-  content: {
-    padding: 20,
-  },
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#f0f9ff",
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#2563eb",
-    textAlign: "center",
-  },
-  subtitle: {
-    fontSize: 18,
-    textAlign: "center",
-    marginVertical: 20,
-  },
-  card: {
-    backgroundColor: "#ffffff",
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  date: {
-    fontSize: 15,
-    fontWeight: "600",
-    flex: 1,
-    textTransform: "capitalize",
-  },
-  icon: {
-    fontSize: 30,
-    marginHorizontal: 10,
-  },
-  max: {
-    color: "#dc2626",
-    fontWeight: "bold",
-  },
-  min: {
-    color: "#2563eb",
-    marginTop: 5,
-  },
-  button: {
-    backgroundColor: "#2563eb",
-    padding: 15,
-    borderRadius: 10,
-    marginTop: 20,
-  },
-  buttonText: {
-    color: "#ffffff",
-    fontWeight: "bold",
-  },
-});
+const createStyles = (
+  colors: ReturnType<typeof useAppTheme>["colors"],
+  isDark: boolean,
+) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 20,
+    },
+    center: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+    },
+    title: {
+      fontSize: 30,
+      fontWeight: "bold",
+      color: colors.primary,
+      textAlign: "center",
+    },
+    subtitle: {
+      fontSize: 18,
+      color: colors.text,
+      textAlign: "center",
+      marginVertical: 20,
+    },
+    card: {
+      backgroundColor: colors.card,
+      padding: 16,
+      borderRadius: 15,
+      marginBottom: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    date: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.text,
+      flex: 1,
+      textTransform: "capitalize",
+    },
+    icon: {
+      fontSize: 32,
+      marginHorizontal: 10,
+    },
+    max: {
+      color: isDark ? "#fca5a5" : "#dc2626",
+      fontWeight: "bold",
+    },
+    min: {
+      color: colors.primary,
+      marginTop: 5,
+    },
+    button: {
+      backgroundColor: "#2563eb",
+      padding: 15,
+      borderRadius: 12,
+      marginTop: 20,
+    },
+    buttonText: {
+      color: "#ffffff",
+      fontWeight: "bold",
+    },
+  });

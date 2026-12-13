@@ -1,20 +1,42 @@
 import { Stack } from "expo-router";
+import { ThemeProvider } from "../context/ThemeContext";
+import { useAppTheme } from "../hooks/useAppTheme";
 
-export default function RootLayout() {
+function RootNavigator() {
+  const { colors } = useAppTheme();
+
   return (
-    <Stack>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+    <Stack
+      screenOptions={{
+        contentStyle: {
+          backgroundColor: colors.background,
+        },
+      }}>
+      <Stack.Screen
+        name="(tabs)"
+        options={{
+          headerShown: false,
+        }}
+      />
 
       <Stack.Screen
         name="weather-details"
         options={{
           title: "Détails météo",
           headerStyle: {
-            backgroundColor: "#2563eb",
+            backgroundColor: colors.header,
           },
           headerTintColor: "#ffffff",
         }}
       />
     </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <RootNavigator />
+    </ThemeProvider>
   );
 }

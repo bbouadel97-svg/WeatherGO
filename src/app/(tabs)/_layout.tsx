@@ -1,17 +1,43 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import { Pressable } from "react-native";
+import { useAppTheme } from "../../hooks/useAppTheme";
 
 export default function TabsLayout() {
+  const { colors, isDark, toggleTheme } = useAppTheme();
+
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: "#2563eb",
-        tabBarInactiveTintColor: "#64748b",
-        headerStyle: {
-          backgroundColor: "#2563eb",
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.secondaryText,
+
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopColor: colors.border,
         },
+
+        headerStyle: {
+          backgroundColor: colors.header,
+        },
+
         headerTintColor: "#ffffff",
         headerTitleAlign: "center",
+        headerRight: () => (
+          <Pressable
+            onPress={toggleTheme}
+            style={{ paddingHorizontal: 20 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isDark ? "Activer le mode clair" : "Activer le mode sombre"
+            }>
+            <Ionicons
+              name={isDark ? "sunny-outline" : "moon-outline"}
+              size={25}
+              color="#ffffff"
+            />
+          </Pressable>
+        ),
       }}>
       <Tabs.Screen
         name="index"
@@ -21,7 +47,7 @@ export default function TabsLayout() {
             <Ionicons
               name="home-outline"
               size={size}
-              color={typeof color === "number" ? undefined : color}
+              color={typeof color === "string" ? color : colors.secondaryText}
             />
           ),
         }}
@@ -35,7 +61,7 @@ export default function TabsLayout() {
             <Ionicons
               name="search-outline"
               size={size}
-              color={typeof color === "number" ? undefined : color}
+              color={typeof color === "string" ? color : colors.secondaryText}
             />
           ),
         }}
@@ -49,7 +75,7 @@ export default function TabsLayout() {
             <Ionicons
               name="heart-outline"
               size={size}
-              color={typeof color === "number" ? undefined : color}
+              color={typeof color === "string" ? color : colors.secondaryText}
             />
           ),
         }}
